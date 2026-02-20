@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Branch Dashboard — Power & WiFi Upgrade Tickets</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#070d1a;color:#e2e8f0;min-height:100vh}
+
+  /* ── HEADER ── */
+  .header{background:linear-gradient(135deg,#0d2137 0%,#0a1628 100%);padding:18px 28px;border-bottom:2px solid #1e3a5f;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  .header-left h1{font-size:19px;font-weight:700;color:#60a5fa;letter-spacing:.3px}
+  .header-left p{font-size:12px;color:#64748b;margin-top:3px}
+  .header-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+  /* upload zone */
+  .upload-zone{background:#0f1a2a;border:1.5px dashed #1e3a5f;border-radius:8px;padding:8px 16px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px;font-size:12px;color:#60a5fa}
+  .upload-zone:hover{border-color:#60a5fa;background:#102030}
+  .upload-zone input{display:none}
+  .upload-badge{background:#134e4a;color:#2dd4bf;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:600}
+  .badge-new{background:#1e3a5f;color:#93c5fd;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:600;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+  #uploadStatus{font-size:11px;color:#4ade80}
+
+  /* ── KPI ROW ── */
+  .kpi-row{display:flex;gap:12px;padding:16px 28px;flex-wrap:wrap}
+  .kpi{background:#0f1a2a;border:1px solid #1e3a5f;border-radius:10px;padding:14px 18px;flex:1;min-width:140px;position:relative;overflow:hidden}
+  .kpi::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--accent,#3b82f6)}
+  .kpi-label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.8px}
+  .kpi-value{font-size:26px;font-weight:700;color:var(--accent,#60a5fa);margin-top:3px}
+  .kpi-sub{font-size:10px;color:#64748b;margin-top:1px}
+
+  /* ── FILTERS ── */
+  .filter-bar{display:flex;gap:10px;padding:0 28px 14px;flex-wrap:wrap;align-items:center}
+  .filter-group{display:flex;align-items:center;gap:6px}
+  .filter-label{font-size:11px;color:#64748b;white-space:nowrap}
+  select,input[type=text]{background:#0f1a2a;border:1px solid #1e3a5f;color:#e2e8f0;border-radius:6px;padding:6px 10px;font-size:12px;outline:none;cursor:pointer}
+  select:hover,select:focus{border-color:#60a5fa}
+
+  /* date tabs */
+  .date-tabs{display:flex;gap:5px;padding:0 28px 12px;flex-wrap:wrap}
+  .tab{background:#0f1a2a;border:1px solid #1e3a5f;color:#64748b;border-radius:6px;padding:5px 13px;font-size:11px;cursor:pointer;transition:all .2s;white-space:nowrap}
+  .tab:hover{border-color:#60a5fa;color:#60a5fa}
+  .tab.active{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:600}
+  .tab.new-date{background:#134e4a;border-color:#2dd4bf;color:#2dd4bf}
+  .tab.new-date.active{background:#0f766e}
+
+  /* ── CHARTS GRID ── */
+  .section-title{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:1px;padding:0 28px 10px;margin-top:4px}
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 28px 16px}
+  .chart-card{background:#0f1a2a;border:1px solid #1e3a5f;border-radius:10px;padding:16px}
+  .chart-card.full{grid-column:1/-1}
+  .chart-card.w3{grid-column:span 1}
+  .card-title{font-size:12px;font-weight:600;color:#93c5fd;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  .card-title span{font-size:10px;color:#475569;font-weight:400}
+  .chart-wrap{position:relative}
+
+  /* ── BRANCH COUNTDOWN ── */
+  .branch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+  .branch-card{background:#071020;border:1px solid #1e3a5f;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;transition:border-color .2s}
+  .branch-card:hover{border-color:#60a5fa}
+  .branch-name{font-size:11px;font-weight:700;color:#93c5fd;letter-spacing:.5px;border-bottom:1px solid #1e3a5f33;padding-bottom:7px;margin-bottom:2px}
+  .branch-total-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+  .branch-total-label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.6px}
+  .branch-total-val{font-size:26px;font-weight:800;color:#f59e0b;line-height:1}
+  .branch-prob-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #0d1a2a}
+  .branch-prob-row:last-child{border-bottom:none}
+  .prob-left{display:flex;align-items:center;gap:5px;flex:1;min-width:0}
+  .prob-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .prob-label{font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .prob-count{font-size:13px;font-weight:700;min-width:26px;text-align:right}
+
+  /* ── HEATMAP ── */
+  .heatmap-container{overflow-x:auto}
+  .heatmap-table{width:100%;border-collapse:collapse;font-size:11px}
+  .heatmap-table th{background:#071020;color:#475569;padding:6px 8px;text-align:center;font-weight:600;white-space:nowrap;border:1px solid #0d1a2a}
+  .heatmap-table td{padding:5px 8px;text-align:center;border:1px solid #0d1a2a;white-space:nowrap;transition:filter .2s;cursor:default;font-weight:500;font-size:11px}
+  .heatmap-table td:first-child{text-align:left;color:#94a3b8;font-size:10px;font-weight:600;background:#071020;white-space:nowrap}
+  .heatmap-table td:hover{filter:brightness(1.3)}
+  .cell-0{background:#0d1a2a;color:#1e3a5f}
+  .cell-1{background:#1a2e4a;color:#60a5fa}
+  .cell-2{background:#1e4070;color:#93c5fd}
+  .cell-3{background:#1d4ed8;color:#fff}
+  .cell-4{background:#f59e0b;color:#fff}
+  .cell-5{background:#ef4444;color:#fff}
+
+  /* ── TABLE ── */
+  .table-section{padding:0 28px 28px}
+  .table-card{background:#0f1a2a;border:1px solid #1e3a5f;border-radius:10px;overflow:hidden}
+  .table-header-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e3a5f;gap:10px;flex-wrap:wrap}
+  .table-card-title{font-size:12px;font-weight:600;color:#93c5fd}
+  .search-inp{background:#070d1a;border:1px solid #1e3a5f;color:#e2e8f0;border-radius:6px;padding:5px 10px;font-size:12px;width:200px;outline:none}
+  .search-inp:focus{border-color:#60a5fa}
+  table{width:100%;border-collapse:collapse}
+  thead th{background:#071020;color:#475569;font-size:10px;text-transform:uppercase;letter-spacing:.7px;padding:9px 12px;text-align:left;cursor:pointer;user-select:none;white-space:nowrap;border-bottom:1px solid #0d1a2a}
+  thead th:hover{color:#60a5fa}
+  thead th.sorted-col{color:#60a5fa}
+  tbody tr{border-bottom:1px solid #0a1222;transition:background .12s}
+  tbody tr:hover{background:#102030}
+  tbody td{padding:8px 12px;font-size:12px}
+  .td-branch{color:#93c5fd;font-weight:600}
+  .td-date{color:#64748b;font-size:11px}
+  .td-cat-power{background:#7f1d1d22;color:#f87171;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:600;white-space:nowrap}
+  .td-cat-wifi{background:#1e3a5f44;color:#60a5fa;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:600;white-space:nowrap}
+  .td-cat-slow{background:#581c8722;color:#d8b4fe;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:600;white-space:nowrap}
+  .td-problem{color:#e2e8f0;max-width:260px}
+  .td-count{color:#f59e0b;font-weight:700;text-align:right}
+  .mini-bar-wrap{display:flex;align-items:center;gap:6px}
+  .mini-bar{height:5px;border-radius:3px;flex-shrink:0}
+  .pagination{display:flex;gap:6px;padding:10px 16px;justify-content:flex-end;align-items:center;border-top:1px solid #0d1a2a;font-size:11px;color:#475569}
+  .pbtn{background:#0f1a2a;border:1px solid #1e3a5f;color:#94a3b8;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:11px}
+  .pbtn:hover{border-color:#60a5fa;color:#60a5fa}
+  .pbtn.active{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+
+  /* save / restore buttons */
+  .save-btn{background:linear-gradient(135deg,#1e3a5f,#1d4ed8);border:1px solid #3b82f6;color:#93c5fd;border-radius:6px;padding:6px 14px;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;white-space:nowrap}
+  .save-btn:hover{background:linear-gradient(135deg,#1d4ed8,#2563eb);border-color:#60a5fa;color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px #3b82f633}
+  .save-btn.saved{background:linear-gradient(135deg,#134e4a,#0f766e);border-color:#2dd4bf;color:#99f6e4}
+  .save-indicator{font-size:10px;color:#64748b;display:flex;align-items:center;gap:4px}
+  .save-dot{width:6px;height:6px;border-radius:50%;background:#334155;flex-shrink:0}
+  .save-dot.live{background:#4ade80;box-shadow:0 0 6px #4ade8088;animation:pulse 2s infinite}
+  /* onedrive panel */
+  .od-panel{position:fixed;top:0;left:0;width:100%;height:100%;background:#000000cc;z-index:9999;display:none;align-items:center;justify-content:center}
+  .od-panel.open{display:flex}
+  .od-box{background:#0d1a2a;border:1px solid #1e3a5f;border-radius:14px;padding:28px 32px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto}
+  .od-box h2{font-size:16px;font-weight:700;color:#60a5fa;margin-bottom:4px}
+  .od-box p{font-size:11px;color:#64748b;margin-bottom:18px;line-height:1.6}
+  .od-field{margin-bottom:14px}
+  .od-label{font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px;display:block}
+  .od-input{width:100%;background:#071020;border:1px solid #1e3a5f;color:#e2e8f0;border-radius:6px;padding:8px 11px;font-size:12px;outline:none;font-family:monospace}
+  .od-input:focus{border-color:#60a5fa}
+  .od-hint{font-size:10px;color:#475569;margin-top:4px;line-height:1.5}
+  .od-hint a{color:#60a5fa;text-decoration:none}
+  .od-actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+  .od-save-cfg{background:#1d4ed8;border:1px solid #3b82f6;color:#fff;border-radius:6px;padding:8px 18px;font-size:12px;font-weight:600;cursor:pointer;flex:1}
+  .od-cancel{background:#0f1a2a;border:1px solid #1e3a5f;color:#64748b;border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer}
+  .od-status{font-size:11px;margin-top:12px;padding:8px 12px;border-radius:6px;display:none}
+  .od-status.ok{background:#064e3b22;border:1px solid #10b981;color:#6ee7b7;display:block}
+  .od-status.err{background:#7f1d1d22;border:1px solid #ef4444;color:#fca5a5;display:block}
+  .od-status.info{background:#1e3a5f33;border:1px solid #3b82f6;color:#93c5fd;display:block}
+  /* onedrive button */
+  .od-btn{background:linear-gradient(135deg,#0c2d6b,#0078d4);border:1px solid #0078d4;color:#cfe2ff;border-radius:6px;padding:6px 14px;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;white-space:nowrap}
+  .od-btn:hover{background:linear-gradient(135deg,#0078d4,#106ebe);border-color:#50a0e0;color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px #0078d433}
+  .od-btn.connected{background:linear-gradient(135deg,#064e3b,#047857);border-color:#10b981;color:#6ee7b7}
+  /* export html button */
+  .export-btn{background:linear-gradient(135deg,#78350f,#b45309);border:1px solid #f59e0b;color:#fde68a;border-radius:6px;padding:6px 14px;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;white-space:nowrap}
+  .export-btn:hover{background:linear-gradient(135deg,#b45309,#d97706);border-color:#fbbf24;color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px #f59e0b33}
+  /* download button */
+  .dl-btn{background:linear-gradient(135deg,#065f46,#047857);border:1px solid #10b981;color:#6ee7b7;border-radius:6px;padding:6px 14px;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;white-space:nowrap}
+  .dl-btn:hover{background:linear-gradient(135deg,#047857,#059669);border-color:#34d399;color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px #10b98133}
+
+  /* legend */
+  .legend{display:flex;gap:16px;flex-wrap:wrap;padding:0 28px 12px}
+  .legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8}
+  .legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+  /* category toggle */
+  .cat-toggle{display:flex;gap:8px}
+  .cat-btn{border:1px solid #1e3a5f;border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer;background:#0f1a2a;color:#64748b;transition:all .2s}
+  .cat-btn.active-power{background:#7f1d1d;border-color:#ef4444;color:#fca5a5}
+  .cat-btn.active-wifi{background:#1e3a5f;border-color:#3b82f6;color:#93c5fd}
+  .cat-btn.active-all{background:#1e3a5f55;border-color:#475569;color:#e2e8f0}
+  .cat-btn.active-slow{background:#581c87;border-color:#a855f7;color:#d8b4fe}
+
+  @media(max-width:768px){.charts-grid{grid-template-columns:1fr}.kpi-value{font-size:20px}}
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<div class="header">
+  <div class="header-left">
+    <h1>⚡ Branch Dashboard — Power &amp; WiFi Upgrade Tickets</h1>
+    <p id="dateRangeLabel">Feb 13 – Feb 18, 2026 &nbsp;|&nbsp; 17 branches &nbsp;|&nbsp; 379 matched tickets · 3 categories (excl. denied upgrades)</p>
+  </div>
+  <div class="header-right">
+    <div id="uploadStatus"></div>
+    <div class="save-indicator"><div class="save-dot" id="saveDot"></div><span id="saveIndicatorText">No saved data</span></div>
+    <button class="save-btn" id="saveBtn" onclick="saveData()" title="Save all uploaded data to browser storage — persists after page reload">
+      💾 Save Data
+    </button>
+    <button class="export-btn" onclick="exportUpdatedHTML()" title="Download a new HTML file with all current data baked in — open on any PC without needing to upload again">
+      📤 Export for Sharing
+    </button>
+    <button class="od-btn" id="odBtn" onclick="openODPanel()" title="Sync data to OneDrive/SharePoint — all PCs see updates automatically">
+      ☁️ <span id="odBtnLabel">OneDrive Sync</span>
+    </button>
+    <button class="save-btn" id="clearBtn" onclick="clearSaved()" title="Clear all saved uploaded data" style="background:linear-gradient(135deg,#3b0764,#6b21a8);border-color:#a855f7;color:#e9d5ff;display:none">
+      🗑 Clear Saved
+    </button>
+    <label class="upload-zone" title="Upload next-day Excel dump to add data">
+      <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="handleUpload(event)">
+      📂 Load New Data (.xlsx)
+      <span class="badge-new">NEW DATE</span>
+    </label>
+  </div>
+</div>
+
+<!-- ══ KPI ROW ══ -->
+<div class="kpi-row">
+  <div class="kpi" style="--accent:#f59e0b">
+    <div class="kpi-label">Total Matched Tickets</div>
+    <div class="kpi-value" id="kpiTotal">395</div>
+    <div class="kpi-sub" id="kpiTotalSub">All dates • All branches</div>
+  </div>
+  <div class="kpi" style="--accent:#ef4444">
+    <div class="kpi-label">🔴 Power Issues</div>
+    <div class="kpi-value" id="kpiPower">—</div>
+    <div class="kpi-sub" id="kpiPowerSub">Low + Proactive</div>
+  </div>
+  <div class="kpi" style="--accent:#3b82f6">
+    <div class="kpi-label">📶 WiFi Upgrades</div>
+    <div class="kpi-value" id="kpiWifi">—</div>
+    <div class="kpi-sub" id="kpiWifiSub">WI-FI 6 / Strategy</div>
+  </div>
+  <div class="kpi" style="--accent:#a855f7">
+    <div class="kpi-label">🐢 Slow Treatment</div>
+    <div class="kpi-value" id="kpiSlow">—</div>
+    <div class="kpi-sub" id="kpiSlowSub">Treatment + Trouble Ticket</div>
+  </div>
+  <div class="kpi" style="--accent:#10b981">
+    <div class="kpi-label">Top Branch</div>
+    <div class="kpi-value" id="kpiTopBranch" style="font-size:15px;margin-top:6px">BIRATNAGAR</div>
+    <div class="kpi-sub" id="kpiTopBranchSub">88 tickets total</div>
+  </div>
+  <div class="kpi" style="--accent:#8b5cf6">
+    <div class="kpi-label">Peak Date</div>
+    <div class="kpi-value" id="kpiPeakDate" style="font-size:14px;margin-top:5px">Feb 18</div>
+    <div class="kpi-sub" id="kpiPeakSub">94 tickets</div>
+  </div>
+</div>
+
+<!-- ══ CATEGORY TOGGLE ══ -->
+<div class="filter-bar">
+  <div class="filter-group">
+    <span class="filter-label">Category:</span>
+    <div class="cat-toggle">
+      <button class="cat-btn active-all" id="catAll" onclick="setCat('all')">All</button>
+      <button class="cat-btn" id="catPower" onclick="setCat('power')">🔴 Power Issue</button>
+      <button class="cat-btn" id="catWifi" onclick="setCat('wifi')">📶 WiFi Upgrade</button>
+      <button class="cat-btn" id="catSlow" onclick="setCat('slow')">🐢 Slow Treatment</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <span class="filter-label">Branch:</span>
+    <select id="branchFilter" onchange="applyFilters()">
+      <option value="all">All Branches</option>
+    </select>
+  </div>
+</div>
+
+<!-- ══ DATE TABS ══ -->
+<div class="date-tabs" id="dateTabs">
+  <div class="tab active" onclick="selectDate('all')" id="tab-all">All Dates</div>
+</div>
+
+<!-- ══ LEGEND ══ -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>Proactive low power level</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Low power level recorded [&lt; -26 dbm]</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div>Client wants to upgrade to WI-FI 6.</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#06b6d4"></div>Strategy Upgrade to WI-FI 6</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#a855f7"></div>Slow Treatment</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#d946ef"></div>Slow Treatment Trouble Ticket</div>
+  <div style="flex:1"></div>
+  <div style="font-size:11px;color:#475569;align-self:center">6 problem types · 3 categories</div>
+</div>
+
+<!-- ══ BRANCH COUNTDOWN ══ -->
+<div class="section-title">🏢 Branch Ticket Counts — <span id="branchCountSubtitle" style="color:#60a5fa;font-size:12px">All Dates</span></div>
+<div style="padding:0 28px 16px">
+  <div class="branch-grid" id="branchCountGrid"></div>
+</div>
+
+<!-- ══ CHARTS ══ -->
+<div class="charts-grid">
+  <div class="chart-card">
+    <div class="card-title">Category Breakdown by Branch <span id="catSplitSubtitle">— all dates</span></div>
+    <div class="chart-wrap" style="height:280px"><canvas id="catSplitChart"></canvas></div>
+  </div>
+
+  <!-- Donut: problem breakdown -->
+  <div class="chart-card">
+    <div class="card-title">Problem Breakdown <span id="donutSubtitle">— all</span></div>
+    <div class="chart-wrap" style="height:280px"><canvas id="donutChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ══ HEATMAP ══ -->
+<div class="section-title">🔥 Heat Map — Branch × Date (ticket count)</div>
+<div style="padding:0 28px 16px">
+  <div class="chart-card full" style="padding:12px">
+    <div class="heatmap-container" id="heatmapContainer"></div>
+  </div>
+</div>
+
+<!-- ══ DETAIL TABLE ══ -->
+<div class="table-section">
+  <div class="table-card">
+    <div class="table-header-row">
+      <div class="table-card-title" id="tableTitle">Detail — All Branches | All Dates | All Categories</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input class="search-inp" type="text" id="searchBox" placeholder="🔍 Search branch / problem…" oninput="renderTable()">
+        <button class="dl-btn" onclick="downloadExcel()" title="Download all branches for selected date & category as Excel">
+          ⬇️ Download Excel
+        </button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortBy('Branch')">Branch <span id="s-Branch"></span></th>
+          <th onclick="sortBy('Date')">Solved Date <span id="s-Date"></span></th>
+          <th onclick="sortBy('Category')">Category <span id="s-Category"></span></th>
+          <th onclick="sortBy('Diagnosed Problem')">Diagnosed Problem <span id="s-Diagnosed Problem"></span></th>
+          <th onclick="sortBy('Count')" style="text-align:right">Count <span id="s-Count">▼</span></th>
+          <th style="width:130px">Volume</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  CAPTURE ORIGINAL HTML SOURCE BEFORE ANYTHING RUNS
+// ════════════════════════════════════════════════════
+const _ORIGINAL_HTML_SOURCE = document.documentElement.outerHTML;
+// ════════════════════════════════════════════════════
+//  SEED DATA (from original upload)
+// ════════════════════════════════════════════════════
+const POWER_PROBLEMS = new Set([
+  'Proactive low power level',
+  'Low power level recorded [< -26 dbm]'
+]);
+const WIFI_PROBLEMS = new Set([
+  'Client wants to upgrade to WI-FI 6.',
+  'Strategy Upgrade to WI-FI 6'
+]);
+const SLOW_PROBLEMS = new Set([
+  'Slow Treatment',
+  'Slow Treatment Trouble Ticket'
+]);
+const ALL_TARGET = new Set([...POWER_PROBLEMS, ...WIFI_PROBLEMS, ...SLOW_PROBLEMS]);
+
+const PROBLEM_COLORS = {
+  'Proactive low power level':              '#ef4444',
+  'Low power level recorded [< -26 dbm]':   '#f97316',
+  'Client wants to upgrade to WI-FI 6.':    '#3b82f6',
+  'Strategy Upgrade to WI-FI 6':            '#06b6d4',
+  'Slow Treatment':                          '#a855f7',
+  'Slow Treatment Trouble Ticket':           '#d946ef',
+};
+
+const PROB_SHORT = {
+  'Proactive low power level':             'Proactive Low Pwr',
+  'Low power level recorded [< -26 dbm]':  'Low Pwr [<-26dBm]',
+  'Client wants to upgrade to WI-FI 6.':   'Upgrade WI-FI 6',
+  'Strategy Upgrade to WI-FI 6':           'Strategy WI-FI 6',
+  'Slow Treatment':                         'Slow Treatment',
+  'Slow Treatment Trouble Ticket':          'Slow TT',
+};
+
+// Seed detail rows — 6 problems, 3 categories (excl. "Customer denied for upgrade")
+let ALL_DATA = [{"Branch":"BIRATCHOWK","Date":"2026-02-15","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BIRATCHOWK","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BIRATCHOWK","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"BIRATCHOWK","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"BIRATCHOWK","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Strategy Upgrade to WI-FI 6","Count":2},{"Branch":"BIRATNAGAR","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":4},{"Branch":"BIRATNAGAR","Date":"2026-02-13","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":3},{"Branch":"BIRATNAGAR","Date":"2026-02-13","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-15","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"BIRATNAGAR","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":2},{"Branch":"BIRATNAGAR","Date":"2026-02-15","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":6},{"Branch":"BIRATNAGAR","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":5},{"Branch":"BIRATNAGAR","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-16","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":2},{"Branch":"BIRATNAGAR","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":6},{"Branch":"BIRATNAGAR","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-17","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":2},{"Branch":"BIRATNAGAR","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":3},{"Branch":"BIRATNAGAR","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":7},{"Branch":"BIRATNAGAR","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":1},{"Branch":"BIRATNAGAR","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":11},{"Branch":"BIRTAMOD","Date":"2026-02-13","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"BIRTAMOD","Date":"2026-02-13","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":8},{"Branch":"BIRTAMOD","Date":"2026-02-14","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":2},{"Branch":"BIRTAMOD","Date":"2026-02-14","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"BIRTAMOD","Date":"2026-02-14","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":2},{"Branch":"BIRTAMOD","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"BIRTAMOD","Date":"2026-02-15","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":7},{"Branch":"BIRTAMOD","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BIRTAMOD","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"BIRTAMOD","Date":"2026-02-16","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"BIRTAMOD","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BIRTAMOD","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"BIRTAMOD","Date":"2026-02-17","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":2},{"Branch":"BIRTAMOD","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BIRTAMOD","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":7},{"Branch":"BIRTAMOD","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":11},{"Branch":"BUDHABARE","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"BUDHABARE","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"CHANDRAGADI","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"CHANDRAGADI","Date":"2026-02-17","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"CHANDRAGADI","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"CHANDRAGADI","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":2},{"Branch":"CHANDRAGADI","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"DAMAK","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"DAMAK","Date":"2026-02-13","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"DAMAK","Date":"2026-02-13","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"DAMAK","Date":"2026-02-14","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"DAMAK","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":9},{"Branch":"DAMAK","Date":"2026-02-15","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"DAMAK","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":3},{"Branch":"DAMAK","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"DAMAK","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":2},{"Branch":"DAMAK","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":2},{"Branch":"DAMAK","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":5},{"Branch":"DHARAN","Date":"2026-02-13","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"DHARAN","Date":"2026-02-14","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":5},{"Branch":"DHARAN","Date":"2026-02-14","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"DHARAN","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":4},{"Branch":"DHARAN","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":1},{"Branch":"DHARAN","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"DHARAN","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":2},{"Branch":"DHARAN","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"DHARAN","Date":"2026-02-17","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":5},{"Branch":"DHARAN","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"DHARAN","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":4},{"Branch":"DHARAN","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":4},{"Branch":"DHARAN","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":3},{"Branch":"ILAM","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"ILAM","Date":"2026-02-13","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":1},{"Branch":"ILAM","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"ILAM","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":1},{"Branch":"ILAM","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"INARUWA","Date":"2026-02-14","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"INARUWA","Date":"2026-02-14","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"INARUWA","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"INARUWA","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":7},{"Branch":"INARUWA","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":2},{"Branch":"INARUWA","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"INARUWA","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":2},{"Branch":"ITAHARI","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"ITAHARI","Date":"2026-02-13","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"ITAHARI","Date":"2026-02-13","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"ITAHARI","Date":"2026-02-14","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"ITAHARI","Date":"2026-02-15","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":1},{"Branch":"ITAHARI","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"ITAHARI","Date":"2026-02-15","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"ITAHARI","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"ITAHARI","Date":"2026-02-16","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":2},{"Branch":"ITAHARI","Date":"2026-02-17","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":2},{"Branch":"ITAHARI","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":8},{"Branch":"ITAHARI","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":5},{"Branch":"KAKARVITTA","Date":"2026-02-13","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"KAKARVITTA","Date":"2026-02-14","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"KAKARVITTA","Date":"2026-02-14","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"KAKARVITTA","Date":"2026-02-15","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"KAKARVITTA","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":4},{"Branch":"KAKARVITTA","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"KAKARVITTA","Date":"2026-02-17","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":2},{"Branch":"KAKARVITTA","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"KAKARVITTA","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":3},{"Branch":"KALABANZAR","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":2},{"Branch":"KALABANZAR","Date":"2026-02-14","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"KALABANZAR","Date":"2026-02-15","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"KALABANZAR","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":7},{"Branch":"KALABANZAR","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"KALABANZAR","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":1},{"Branch":"KALABANZAR","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"KALABANZAR","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":3},{"Branch":"KALABANZAR","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":7},{"Branch":"PATHARI","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"PATHARI","Date":"2026-02-13","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"PATHARI","Date":"2026-02-14","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"PATHARI","Date":"2026-02-15","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"PATHARI","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"PATHARI","Date":"2026-02-15","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1},{"Branch":"PATHARI","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"PATHARI","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"PATHARI","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"PATHARI","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"PATHARI","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":2},{"Branch":"PATHARI","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"PUSPALALCHOWK","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":6},{"Branch":"PUSPALALCHOWK","Date":"2026-02-13","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"PUSPALALCHOWK","Date":"2026-02-14","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":1},{"Branch":"PUSPALALCHOWK","Date":"2026-02-14","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":4},{"Branch":"PUSPALALCHOWK","Date":"2026-02-15","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":6},{"Branch":"PUSPALALCHOWK","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":6},{"Branch":"PUSPALALCHOWK","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"PUSPALALCHOWK","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":2},{"Branch":"PUSPALALCHOWK","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":4},{"Branch":"PUSPALALCHOWK","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"PUSPALALCHOWK","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"PUSPALALCHOWK","Date":"2026-02-17","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":2},{"Branch":"PUSPALALCHOWK","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":3},{"Branch":"REGION1-NBU1","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":1},{"Branch":"REGION1-NBU1","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"REGION1-NBU1","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment Trouble Ticket","Count":1},{"Branch":"REGION1-NBU1","Date":"2026-02-17","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":3},{"Branch":"REGION1-NBU1","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":3},{"Branch":"REGION1-NBU1","Date":"2026-02-18","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":3},{"Branch":"REGION1-NBU2","Date":"2026-02-15","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":1},{"Branch":"REGION1-NBU2","Date":"2026-02-16","Category":"Power Issue","Diagnosed Problem":"Proactive low power level","Count":1},{"Branch":"REGION1-NBU2","Date":"2026-02-16","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"REGION1-NBU2","Date":"2026-02-17","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":2},{"Branch":"REGION1-NBU2","Date":"2026-02-18","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"REGION1-NBU2","Date":"2026-02-18","Category":"Slow Treatment","Diagnosed Problem":"Slow Treatment","Count":6},{"Branch":"URLABARI","Date":"2026-02-13","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"URLABARI","Date":"2026-02-14","Category":"Power Issue","Diagnosed Problem":"Low power level recorded [< -26 dbm]","Count":1},{"Branch":"URLABARI","Date":"2026-02-16","Category":"WiFi Upgrade","Diagnosed Problem":"Client wants to upgrade to WI-FI 6.","Count":1}];
+
+// New date rows loaded from uploaded files
+let NEW_DATA = [];
+const STORAGE_KEY = 'branch_dashboard_new_data_v1';
+
+// ══ STATE ══
+let selDate = 'all';
+let selCat = 'all';
+let selBranch = 'all';
+let sortCol = 'Count';
+let sortDir = -1;
+let page = 1;
+const PAGE_SIZE = 25;
+
+// ══ CHARTS (init placeholders) ══
+const C = (id, type, opts) => new Chart(document.getElementById(id).getContext('2d'), { type, ...opts });
+
+const catSplitChart = C('catSplitChart', 'bar', {
+  data: { labels: [], datasets: [
+    { label: '🔴 Power Issue', data: [], backgroundColor: '#ef444466', borderColor: '#ef4444', borderWidth: 1 },
+    { label: '📶 WiFi Upgrade', data: [], backgroundColor: '#3b82f666', borderColor: '#3b82f6', borderWidth: 1 },
+    { label: '🐢 Slow Treatment', data: [], backgroundColor: '#a855f766', borderColor: '#a855f7', borderWidth: 1 }
+  ]},
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 10 } } },
+    scales: {
+      x: { grid: { color: '#0d1a2a44' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+      y: { grid: { color: 'transparent' }, ticks: { color: '#e2e8f0', font: { size: 10 } } }
+    }
+  }
+});
+
+const donutChart = C('donutChart', 'doughnut', {
+  data: { labels: [], datasets: [{ data: [], backgroundColor: Object.values(PROBLEM_COLORS), borderColor: '#070d1a', borderWidth: 2 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 10, padding: 8 } },
+               tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } } }
+  }
+});
+
+// ══ HELPERS ══
+function mergedData() { return [...ALL_DATA, ...NEW_DATA]; }
+
+function filtered() {
+  let d = mergedData();
+  if (selDate !== 'all') d = d.filter(r => r.Date === selDate);
+  if (selBranch !== 'all') d = d.filter(r => r.Branch === selBranch);
+  if (selCat === 'power') d = d.filter(r => r.Category === 'Power Issue');
+  if (selCat === 'wifi')  d = d.filter(r => r.Category === 'WiFi Upgrade');
+  if (selCat === 'slow')  d = d.filter(r => r.Category === 'Slow Treatment');
+  return d;
+}
+
+function aggregate(rows, ...keys) {
+  const map = {};
+  rows.forEach(r => {
+    const k = keys.map(k => r[k]).join('|||');
+    map[k] = (map[k] || 0) + r.Count;
+  });
+  return Object.entries(map).map(e => {
+    const vals = e[0].split('|||');
+    const obj = {};
+    keys.forEach((k, i) => obj[k] = vals[i]);
+    obj.Count = e[1];
+    return obj;
+  });
+}
+
+function allDates() { return [...new Set(mergedData().map(r => r.Date))].sort(); }
+function allBranches() { return [...new Set(mergedData().map(r => r.Branch))].sort(); }
+
+// ══ REFRESH UI ══
+function refresh() {
+  rebuildDateTabs();
+  rebuildBranchFilter();
+  updateKPIs();
+  updateBranchCountGrid();
+  updateCatSplitChart();
+  updateDonut();
+  updateHeatmap();
+  page = 1;
+  renderTable();
+}
+
+function rebuildDateTabs() {
+  const dates = allDates();
+  const seedDates = new Set(ALL_DATA.map(r => r.Date));
+  const tabsEl = document.getElementById('dateTabs');
+  tabsEl.innerHTML = `<div class="tab ${selDate === 'all' ? 'active' : ''}" onclick="selectDate('all')" id="tab-all">All Dates</div>`;
+  dates.forEach(d => {
+    const isNew = !seedDates.has(d);
+    const label = d.slice(5).replace('-', '/');
+    tabsEl.innerHTML += `<div class="tab ${isNew ? 'new-date' : ''} ${selDate === d ? 'active' : ''}" onclick="selectDate('${d}')">${label}${isNew ? ' 🆕' : ''}</div>`;
+  });
+}
+
+function rebuildBranchFilter() {
+  const sel = document.getElementById('branchFilter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">All Branches</option>';
+  allBranches().forEach(b => sel.innerHTML += `<option value="${b}" ${cur === b ? 'selected' : ''}>${b}</option>`);
+}
+
+function updateKPIs() {
+  const d = filtered();
+  const total = d.reduce((s, r) => s + r.Count, 0);
+  const power = d.filter(r => r.Category === 'Power Issue').reduce((s, r) => s + r.Count, 0);
+  const wifi = d.filter(r => r.Category === 'WiFi Upgrade').reduce((s, r) => s + r.Count, 0);
+
+  // branch totals (all data, no cat filter for top branch)
+  const allD = mergedData();
+  const bTots = {};
+  allD.forEach(r => bTots[r.Branch] = (bTots[r.Branch] || 0) + r.Count);
+  const topB = Object.entries(bTots).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+
+  const dateTots = {};
+  allD.forEach(r => dateTots[r.Date] = (dateTots[r.Date] || 0) + r.Count);
+  const peakD = Object.entries(dateTots).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+
+  const slow = d.filter(r => r.Category === 'Slow Treatment').reduce((s, r) => s + r.Count, 0);
+  document.getElementById('kpiTotal').textContent = total.toLocaleString();
+  document.getElementById('kpiTotalSub').textContent = `${selDate === 'all' ? 'All dates' : selDate} • ${selBranch === 'all' ? 'All branches' : selBranch}`;
+  document.getElementById('kpiPower').textContent = power.toLocaleString();
+  document.getElementById('kpiWifi').textContent = wifi.toLocaleString();
+  document.getElementById('kpiSlow').textContent = slow.toLocaleString();
+  document.getElementById('kpiTopBranch').textContent = topB[0];
+  document.getElementById('kpiTopBranchSub').textContent = `${topB[1]} tickets total`;
+  document.getElementById('kpiPeakDate').textContent = peakD[0].slice(5);
+  document.getElementById('kpiPeakSub').textContent = `${peakD[1]} tickets`;
+}
+
+function updateBranchCountGrid() {
+  const probs = Object.keys(PROBLEM_COLORS);
+  const d = filtered();
+  const branches = allBranches();
+
+  // Sum totals per branch — always show ALL branches, zero included
+  const branchData = branches.map(b => {
+    const rows = d.filter(r => r.Branch === b);
+    const total = rows.reduce((s, r) => s + r.Count, 0);
+    const byCat = {};
+    probs.forEach(p => byCat[p] = rows.filter(r => r['Diagnosed Problem'] === p).reduce((s, r) => s + r.Count, 0));
+    return { branch: b, total, byCat };
+  }).sort((a, b) => b.total - a.total);
+
+  const PROB_ABBR = {
+    'Proactive low power level':             'Proactive Low Pwr',
+    'Low power level recorded [< -26 dbm]':  'Low Pwr [<-26dBm]',
+    'Client wants to upgrade to WI-FI 6.':   'Upgrade WI-FI 6',
+    'Strategy Upgrade to WI-FI 6':           'Strategy WI-FI 6',
+    'Slow Treatment':                         'Slow Treatment',
+    'Slow Treatment Trouble Ticket':          'Slow TT',
+  };
+
+  const grid = document.getElementById('branchCountGrid');
+  grid.innerHTML = branchData.map(({ branch, total, byCat }) => {
+    const isZero = total === 0;
+    const probRows = isZero
+      ? `<div style="font-size:10px;color:#334155;text-align:center;padding:6px 0">No tickets for this filter</div>`
+      : probs.filter(p => byCat[p] > 0).map(p => `
+      <div class="branch-prob-row">
+        <div class="prob-left">
+          <div class="prob-dot" style="background:${PROBLEM_COLORS[p]}"></div>
+          <span class="prob-label" title="${p}">${PROB_ABBR[p]}</span>
+        </div>
+        <span class="prob-count" style="color:${PROBLEM_COLORS[p]}">${byCat[p]}</span>
+      </div>`).join('');
+    return `
+      <div class="branch-card" style="${isZero ? 'opacity:0.45;border-color:#0d1a2a' : ''}">
+        <div class="branch-name">${branch}</div>
+        <div class="branch-total-row">
+          <span class="branch-total-label">Total</span>
+          <span class="branch-total-val" style="${isZero ? 'color:#334155' : ''}">${total}</span>
+        </div>
+        ${probRows}
+      </div>`;
+  }).join('');
+
+  const catLabel = selCat === 'power' ? 'Power Only' : selCat === 'wifi' ? 'WiFi Only' : selCat === 'slow' ? 'Slow Treatment Only' : '';
+  const subtitle = `${selDate === 'all' ? 'All Dates' : selDate}${catLabel ? ' · ' + catLabel : ''}`;
+  document.getElementById('branchCountSubtitle').textContent = subtitle;
+}
+
+function updateCatSplitChart() {
+  const branches = allBranches();
+  const f = filtered();
+  const powerData = branches.map(b => f.filter(r => r.Branch === b && r.Category === 'Power Issue').reduce((s, r) => s + r.Count, 0));
+  const wifiData  = branches.map(b => f.filter(r => r.Branch === b && r.Category === 'WiFi Upgrade').reduce((s, r) => s + r.Count, 0));
+  const slowData  = branches.map(b => f.filter(r => r.Branch === b && r.Category === 'Slow Treatment').reduce((s, r) => s + r.Count, 0));
+
+  const combined = branches.map((b, i) => ({ b, p: powerData[i], w: wifiData[i], s: slowData[i], t: powerData[i] + wifiData[i] + slowData[i] }))
+    .filter(x => x.t > 0).sort((a, b) => b.t - a.t);
+
+  catSplitChart.data.labels = combined.map(x => x.b);
+  catSplitChart.data.datasets[0].data = combined.map(x => x.p);
+  catSplitChart.data.datasets[1].data = combined.map(x => x.w);
+  catSplitChart.data.datasets[2].data = combined.map(x => x.s);
+  catSplitChart.update();
+  document.getElementById('catSplitSubtitle').textContent = `— ${selDate === 'all' ? 'all dates' : selDate}`;
+}
+
+function updateDonut() {
+  const problems = Object.keys(PROBLEM_COLORS);
+  const d = filtered();
+  const counts = problems.map(p => d.filter(r => r['Diagnosed Problem'] === p).reduce((s, r) => s + r.Count, 0));
+  // Also catch any new problem types
+  const knownProblems = new Set(problems);
+  const extra = {};
+  d.forEach(r => { if (!knownProblems.has(r['Diagnosed Problem'])) extra[r['Diagnosed Problem']] = (extra[r['Diagnosed Problem']] || 0) + r.Count; });
+
+  const labels = [...problems.filter((_, i) => counts[i] > 0), ...Object.keys(extra)];
+  const data = [...counts.filter(c => c > 0), ...Object.values(extra)];
+  const colors = [...problems.filter((_, i) => counts[i] > 0).map(p => PROBLEM_COLORS[p]), ...Object.keys(extra).map(() => '#64748b')];
+
+  donutChart.data.labels = labels.map(l => l.length > 28 ? l.slice(0, 26) + '…' : l);
+  donutChart.data.datasets[0].data = data;
+  donutChart.data.datasets[0].backgroundColor = colors;
+  donutChart.update();
+  document.getElementById('donutSubtitle').textContent = `— ${selDate === 'all' ? 'all dates' : selDate}`;
+}
+
+function updateHeatmap() {
+  const dates = allDates();
+  const branches = allBranches();
+  const d = filtered();
+
+  // build lookup
+  const lookup = {};
+  d.forEach(r => {
+    const k = `${r.Branch}|||${r.Date}`;
+    lookup[k] = (lookup[k] || 0) + r.Count;
+  });
+
+  const maxVal = Math.max(...Object.values(lookup), 1);
+
+  function heatClass(v) {
+    if (!v) return 'cell-0';
+    const pct = v / maxVal;
+    if (pct <= 0.1) return 'cell-1';
+    if (pct <= 0.3) return 'cell-2';
+    if (pct <= 0.6) return 'cell-3';
+    if (pct <= 0.85) return 'cell-4';
+    return 'cell-5';
+  }
+
+  let html = '<table class="heatmap-table"><thead><tr><th>Branch</th>';
+  dates.forEach(d => html += `<th>${d.slice(5)}</th>`);
+  html += '<th>Total</th></tr></thead><tbody>';
+
+  // sort by row total desc
+  const branchRows = branches.map(b => {
+    const total = dates.reduce((s, date) => s + (lookup[`${b}|||${date}`] || 0), 0);
+    return { b, total };
+  }).filter(x => x.total > 0).sort((a, b2) => b2.total - a.total);
+
+  branchRows.forEach(({ b, total }) => {
+    html += `<tr><td>${b}</td>`;
+    dates.forEach(date => {
+      const v = lookup[`${b}|||${date}`] || 0;
+      html += `<td class="${heatClass(v)}" title="${b} / ${date}: ${v}">${v || '—'}</td>`;
+    });
+    html += `<td style="font-weight:700;color:#f59e0b">${total}</td></tr>`;
+  });
+
+  // Totals row
+  html += '<tr style="border-top:2px solid #1e3a5f"><td style="color:#60a5fa;font-weight:700">TOTAL</td>';
+  let grandTotal = 0;
+  dates.forEach(date => {
+    const v = branches.reduce((s, b) => s + (lookup[`${b}|||${date}`] || 0), 0);
+    grandTotal += v;
+    html += `<td style="color:#60a5fa;font-weight:700">${v || '—'}</td>`;
+  });
+  html += `<td style="color:#f59e0b;font-weight:700">${grandTotal}</td></tr>`;
+  html += '</tbody></table>';
+  document.getElementById('heatmapContainer').innerHTML = html;
+}
+
+function renderTable() {
+  const search = document.getElementById('searchBox').value.toLowerCase();
+  let d = filtered();
+  if (search) d = d.filter(r => r.Branch.toLowerCase().includes(search) || r['Diagnosed Problem'].toLowerCase().includes(search));
+  d.sort((a, b) => {
+    const av = a[sortCol], bv = b[sortCol];
+    if (typeof av === 'number') return sortDir * (av - bv);
+    return sortDir * String(av).localeCompare(String(bv));
+  });
+
+  const maxCount = d.length ? Math.max(...d.map(r => r.Count)) : 1;
+  const start = (page - 1) * PAGE_SIZE;
+  const slice = d.slice(start, start + PAGE_SIZE);
+
+  document.getElementById('tableBody').innerHTML = slice.map(r => `
+    <tr>
+      <td class="td-branch">${r.Branch}</td>
+      <td class="td-date">${r.Date}</td>
+      <td><span class="${r.Category === 'Power Issue' ? 'td-cat-power' : r.Category === 'WiFi Upgrade' ? 'td-cat-wifi' : 'td-cat-slow'}">${r.Category === 'Power Issue' ? '🔴 Power' : r.Category === 'WiFi Upgrade' ? '📶 WiFi' : '🐢 Slow'}</span></td>
+      <td class="td-problem">${r['Diagnosed Problem']}</td>
+      <td class="td-count">${r.Count}</td>
+      <td><div class="mini-bar-wrap"><div class="mini-bar" style="width:${Math.round(r.Count/maxCount*100)}px;background:${r.Category === 'Power Issue' ? '#ef4444' : r.Category === 'WiFi Upgrade' ? '#3b82f6' : '#a855f7'}"></div><span style="font-size:10px;color:#475569">${r.Count}</span></div></td>
+    </tr>`).join('');
+
+  // Pagination
+  const pages = Math.ceil(d.length / PAGE_SIZE);
+  let pg = `<span>${d.length} rows</span>`;
+  for (let i = 1; i <= Math.min(pages, 12); i++) pg += `<button class="pbtn ${i === page ? 'active' : ''}" onclick="goPage(${i})">${i}</button>`;
+  document.getElementById('pagination').innerHTML = pg;
+  const catName = selCat === 'all' ? 'All Categories' : selCat === 'power' ? 'Power Issue' : selCat === 'wifi' ? 'WiFi Upgrade' : 'Slow Treatment';
+  document.getElementById('tableTitle').textContent = `Detail — ${selBranch === 'all' ? 'All Branches' : selBranch} | ${selDate === 'all' ? 'All Dates' : selDate} | ${catName}`;
+}
+
+// ══ ACTIONS ══
+function selectDate(d) {
+  selDate = d;
+  applyFilters();
+}
+function setCat(c) {
+  selCat = c;
+  document.getElementById('catAll').className   = 'cat-btn' + (c === 'all'   ? ' active-all'   : '');
+  document.getElementById('catPower').className = 'cat-btn' + (c === 'power' ? ' active-power' : '');
+  document.getElementById('catWifi').className  = 'cat-btn' + (c === 'wifi'  ? ' active-wifi'  : '');
+  document.getElementById('catSlow').className  = 'cat-btn' + (c === 'slow'  ? ' active-slow'  : '');
+  applyFilters();
+}
+function applyFilters() {
+  selBranch = document.getElementById('branchFilter').value;
+  page = 1;
+  refresh();
+}
+function goPage(p) { page = p; renderTable(); }
+
+function sortBy(col) {
+  if (sortCol === col) sortDir *= -1; else { sortCol = col; sortDir = col === 'Count' ? -1 : 1; }
+  ['Branch', 'Date', 'Category', 'Diagnosed Problem', 'Count'].forEach(c => {
+    const el = document.getElementById('s-' + c);
+    if (el) el.textContent = c === sortCol ? (sortDir === 1 ? '▲' : '▼') : '';
+  });
+  renderTable();
+}
+
+// ══ FILE UPLOAD HANDLER ══
+function handleUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  document.getElementById('uploadStatus').textContent = '⏳ Processing…';
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+      const sheetName = wb.SheetNames.includes('Data_Input') ? 'Data_Input' : wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+
+      // ── Get raw array of arrays to find the real header row ──
+      const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+
+      // Find the row index that contains 'Ticket Id' and 'Branch' — that's the real header
+      // Find header row — accept variations: 'Ticket Id', 'Ticket ID', 'ticket id' etc.
+      // and must also have 'Branch' and 'Diagnosed Problem'
+      let headerRowIdx = -1;
+      for (let i = 0; i < Math.min(raw.length, 10); i++) {
+        const rowStr = raw[i].map(c => String(c).trim().toLowerCase());
+        if ((rowStr.includes('ticket id') || rowStr.includes('ticket_id')) && rowStr.includes('branch')) {
+          headerRowIdx = i;
+          break;
+        }
+      }
+      if (headerRowIdx === -1) {
+        document.getElementById('uploadStatus').textContent = '❌ Could not find header row. File needs a row with "Ticket ID" (or "Ticket Id") and "Branch" columns.';
+        return;
+      }
+
+      // Build header map using lowercase-normalised keys for lookup
+      const headersRaw = raw[headerRowIdx].map(c => String(c).trim());
+      // Normalise key: map common variant column names to canonical names used in dashboard
+      function normaliseHeader(h) {
+        const lower = h.toLowerCase().replace(/[\s_]+/g, ' ');
+        if (lower === 'ticket id' || lower === 'ticket_id') return 'Ticket Id';
+        if (lower === 'solved date')   return 'Solved Date';
+        if (lower === 'diagnosed problem') return 'Diagnosed Problem';
+        if (lower === 'solution')      return 'Solution';
+        if (lower === 'branch')        return 'Branch';
+        return h; // keep original for others
+      }
+      const headers = headersRaw.map(normaliseHeader);
+
+      // Convert data rows (after header) into objects using normalised headers
+      const dataRows = [];
+      for (let i = headerRowIdx + 1; i < raw.length; i++) {
+        const rowArr = raw[i];
+        if (!rowArr || rowArr.every(c => c === '' || c === null || c === undefined)) continue;
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = rowArr[idx] !== undefined ? String(rowArr[idx]).trim() : ''; });
+        // Accept rows with a numeric Ticket Id (handles both 'Ticket Id' and 'Ticket ID' after normalising)
+        if (obj['Ticket Id'] && /^\d+$/.test(obj['Ticket Id'])) {
+          dataRows.push(obj);
+        }
+      }
+
+      // ── Parse dates properly (Excel serial numbers or date strings) ──
+      function parseDate(val) {
+        if (!val || val === '') return null;
+        // If it's a number it could be an Excel serial date
+        const num = Number(val);
+        if (!isNaN(num) && num > 40000) {
+          // Excel serial: days since 1900-01-01 (with leap year bug offset)
+          const date = new Date(Math.round((num - 25569) * 86400 * 1000));
+          if (!isNaN(date.getTime())) return date;
+        }
+        // Otherwise try standard date parse
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      // ── existing dates from ALL_DATA + NEW_DATA ──
+      const existingDates = new Set([...ALL_DATA, ...NEW_DATA].map(r => r.Date));
+      const newRows = [];
+      let skipped = 0;
+      let noDate = 0;
+
+      dataRows.forEach(row => {
+        const problem = (row['Diagnosed Problem'] || '').trim();
+        if (!ALL_TARGET.has(problem)) return;
+
+        const rawDate = row['Solved Date'] || '';
+        const dateObj = parseDate(rawDate);
+        if (!dateObj) { noDate++; return; }
+
+        const dateStr = dateObj.toISOString().slice(0, 10);
+        if (existingDates.has(dateStr)) { skipped++; return; }
+
+        // Exclude 'Customer denied for upgrade'
+        const solution = (row['Solution'] || '').trim();
+        if (solution === 'Customer denied for upgrade') return;
+
+        const category = POWER_PROBLEMS.has(problem) ? 'Power Issue' : SLOW_PROBLEMS.has(problem) ? 'Slow Treatment' : 'WiFi Upgrade';
+        const branch = (row['Branch'] || 'UNKNOWN').trim();
+        newRows.push({ Branch: branch, Date: dateStr, Category: category, 'Diagnosed Problem': problem, Count: 1 });
+      });
+
+      if (dataRows.length === 0) {
+        document.getElementById('uploadStatus').textContent = `❌ No valid data rows found. Header detected at row ${headerRowIdx + 1}.`;
+        return;
+      }
+
+      // Aggregate new rows
+      const aggMap = {};
+      newRows.forEach(r => {
+        const k = `${r.Branch}|${r.Date}|${r.Category}|${r['Diagnosed Problem']}`;
+        if (!aggMap[k]) aggMap[k] = { ...r, Count: 0 };
+        aggMap[k].Count++;
+      });
+      const aggregated = Object.values(aggMap);
+
+      if (aggregated.length === 0) {
+        let msg = '⚠️ No new matching rows found.';
+        if (skipped > 0) msg += ` ${skipped} rows skipped — dates already loaded.`;
+        if (noDate > 0) msg += ` ${noDate} rows had no valid Solved Date.`;
+        if (skipped === 0 && noDate === 0) msg += ' Verify the file has matching problem types.';
+        document.getElementById('uploadStatus').textContent = msg;
+        return;
+      }
+
+      NEW_DATA = [...NEW_DATA, ...aggregated];
+      const newDates = [...new Set(aggregated.map(r => r.Date))];
+      document.getElementById('uploadStatus').textContent = `✅ Added ${aggregated.length} rows for ${newDates.join(', ')} — click 💾 Save or 📤 Export for Sharing`;
+      selDate = 'all';
+      refresh();
+      updateSaveIndicator();
+    } catch (err) {
+      document.getElementById('uploadStatus').textContent = '❌ Error: ' + err.message;
+    }
+    event.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ══ DOWNLOAD EXCEL ══
+function downloadExcel() {
+  const PROB_ALL = Object.keys(PROBLEM_COLORS);
+
+  // Determine which problems to show based on selected category
+  const probsToShow = selCat === 'power' ? PROB_ALL.filter(p => POWER_PROBLEMS.has(p))
+                    : selCat === 'wifi'  ? PROB_ALL.filter(p => WIFI_PROBLEMS.has(p))
+                    : selCat === 'slow'  ? PROB_ALL.filter(p => SLOW_PROBLEMS.has(p))
+                    : PROB_ALL; // all
+
+  // Dates to export — selected date or all dates
+  const datesToExport = selDate === 'all' ? allDates() : [selDate];
+
+  // All branches always
+  const branches = allBranches();
+
+  // Build lookup from filtered data (respects category but NOT branch filter for full export)
+  let exportData = mergedData();
+  if (selCat === 'power') exportData = exportData.filter(r => r.Category === 'Power Issue');
+  if (selCat === 'wifi')  exportData = exportData.filter(r => r.Category === 'WiFi Upgrade');
+  if (selCat === 'slow')  exportData = exportData.filter(r => r.Category === 'Slow Treatment');
+
+  // Build lookup: Branch|Date|Problem → count
+  const lookup = {};
+  exportData.forEach(r => {
+    const k = `${r.Branch}|||${r.Date}|||${r['Diagnosed Problem']}`;
+    lookup[k] = (lookup[k] || 0) + r.Count;
+  });
+
+  // Build rows: one row per Branch × Date, columns = problems + total
+  const PROB_SHORT_DL = {
+    'Proactive low power level':             'Proactive Low Pwr',
+    'Low power level recorded [< -26 dbm]':  'Low Pwr [<-26dBm]',
+    'Client wants to upgrade to WI-FI 6.':   'Upgrade WI-FI 6',
+    'Strategy Upgrade to WI-FI 6':           'Strategy WI-FI 6',
+    'Slow Treatment':                         'Slow Treatment',
+    'Slow Treatment Trouble Ticket':          'Slow TT',
+  };
+
+  // Header row
+  const headers = ['Branch', 'Date', ...probsToShow.map(p => PROB_SHORT_DL[p] || p), 'TOTAL'];
+
+  const rows = [headers];
+
+  // Data rows — all branches × all dates (including zeros)
+  datesToExport.forEach(date => {
+    // Sort branches by total desc for this date
+    const branchTotals = branches.map(b => {
+      const tot = probsToShow.reduce((s, p) => s + (lookup[`${b}|||${date}|||${p}`] || 0), 0);
+      return { b, tot };
+    }).sort((a, b2) => b2.tot - a.tot);
+
+    branchTotals.forEach(({ b, tot }) => {
+      const probCounts = probsToShow.map(p => lookup[`${b}|||${date}|||${p}`] || 0);
+      rows.push([b, date, ...probCounts, tot]);
+    });
+
+    // Subtotal row for date (if all dates selected)
+    if (selDate === 'all') {
+      const dateTots = probsToShow.map(p =>
+        branches.reduce((s, b) => s + (lookup[`${b}|||${date}|||${p}`] || 0), 0)
+      );
+      const dateGrand = dateTots.reduce((s, v) => s + v, 0);
+      rows.push(['── SUBTOTAL ──', date, ...dateTots, dateGrand]);
+    }
+  });
+
+  // Grand total row (only when showing all dates)
+  if (selDate === 'all') {
+    const grandProbs = probsToShow.map(p =>
+      branches.reduce((s, b) =>
+        datesToExport.reduce((ss, d) => ss + (lookup[`${b}|||${d}|||${p}`] || 0), s), 0)
+    );
+    const grandTotal = grandProbs.reduce((s, v) => s + v, 0);
+    rows.push(['══ GRAND TOTAL ══', 'All Dates', ...grandProbs, grandTotal]);
+  }
+
+  // Build workbook
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Style column widths
+  ws['!cols'] = [
+    { wch: 18 }, // Branch
+    { wch: 12 }, // Date
+    ...probsToShow.map(() => ({ wch: 18 })), // problem cols
+    { wch: 8 }   // Total
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Ticket Report');
+
+  // Filename based on current filter
+  const catLabel = selCat === 'all' ? 'All-Categories' : selCat === 'power' ? 'Power' : selCat === 'wifi' ? 'WiFi' : 'Slow';
+  const dateLabel = selDate === 'all' ? 'All-Dates' : selDate;
+  const filename = `Branch_Tickets_${dateLabel}_${catLabel}.xlsx`;
+
+  XLSX.writeFile(wb, filename);
+}
+
+// ══ ONEDRIVE / SHAREPOINT SYNC ══
+const OD_CFG_KEY = 'branch_dashboard_od_config_v1';
+let msalInstance = null;
+let odAccount = null;
+
+function getODConfig() {
+  try { return JSON.parse(localStorage.getItem(OD_CFG_KEY) || 'null'); } catch(e) { return null; }
+}
+function saveODConfigToStorage(cfg) {
+  localStorage.setItem(OD_CFG_KEY, JSON.stringify(cfg));
+}
+
+function odSetStatus(msg, type='info') {
+  const el = document.getElementById('odStatus');
+  el.textContent = msg;
+  el.className = 'od-status ' + type;
+}
+
+function openODPanel() {
+  // Pre-fill from saved config
+  const cfg = getODConfig();
+  if (cfg) {
+    document.getElementById('cfgClientId').value = cfg.clientId || '';
+    document.getElementById('cfgTenantId').value  = cfg.tenantId  || 'common';
+    document.getElementById('cfgFolder').value    = cfg.folder    || 'BranchDashboard';
+  }
+  document.getElementById('odPanel').classList.add('open');
+  // If already connected, show connected state
+  if (msalInstance && odAccount) showConnectedState();
+}
+
+function closeODPanel() {
+  document.getElementById('odPanel').classList.remove('open');
+}
+
+async function saveODConfig() {
+  const clientId = document.getElementById('cfgClientId').value.trim();
+  const tenantId  = document.getElementById('cfgTenantId').value.trim() || 'common';
+  const folder    = document.getElementById('cfgFolder').value.trim()    || 'BranchDashboard';
+
+  if (!clientId) { odSetStatus('❌ Client ID is required.', 'err'); return; }
+
+  const cfg = { clientId, tenantId, folder };
+  saveODConfigToStorage(cfg);
+  odSetStatus('⏳ Loading Microsoft auth library…', 'info');
+
+  try {
+    await loadMSAL();
+    odSetStatus('⏳ Initialising Microsoft login…', 'info');
+    await initMSAL(cfg);
+    await odSignIn(cfg);
+  } catch(e) {
+    odSetStatus('❌ ' + (e.message || e), 'err');
+  }
+}
+
+async function initMSAL(cfg) {
+  // Personal OneDrive uses 'consumers' tenant
+  const authority = (!cfg.tenantId || cfg.tenantId === 'common' || cfg.tenantId === 'consumers')
+    ? 'https://login.microsoftonline.com/consumers'
+    : `https://login.microsoftonline.com/${cfg.tenantId}`;
+
+  msalInstance = new msal.PublicClientApplication({
+    auth: {
+      clientId: cfg.clientId,
+      authority: authority,
+      redirectUri: window.location.href.split('?')[0].split('#')[0]
+    },
+    cache: { cacheLocation: 'localStorage', storeAuthStateInCookie: false }
+  });
+  await msalInstance.initialize();
+}
+
+async function odSignIn(cfg) {
+  odSetStatus('⏳ Opening Microsoft login popup…', 'info');
+  try {
+    const result = await msalInstance.loginPopup({
+      scopes: ['https://graph.microsoft.com/Files.ReadWrite', 'https://graph.microsoft.com/User.Read']
+    });
+    odAccount = result.account;
+    updateODButton(true);
+    odSetStatus('✅ Signed in as ' + odAccount.username + ' — fetching latest data…', 'ok');
+    showConnectedState();
+    // Auto-pull on first connect
+    await odPullData();
+  } catch(e) {
+    odSetStatus('❌ Login failed: ' + (e.message || e), 'err');
+  }
+}
+
+function showConnectedState() {
+  if (!odAccount) return;
+  document.getElementById('odConnectedInfo').style.display = 'block';
+  document.getElementById('odUserInfo').textContent = odAccount.name + ' (' + odAccount.username + ')';
+  document.getElementById('odSignOutBtn').style.display = '';
+  const cfg = getODConfig();
+  const syncDates = [...new Set(NEW_DATA.map(r => r.Date))].sort();
+  document.getElementById('odSyncInfo').textContent =
+    `Folder: ${cfg ? cfg.folder : '—'}  ·  Synced dates: ${syncDates.length > 0 ? syncDates.map(d=>d.slice(5)).join(', ') : 'none yet'}`;
+}
+
+function updateODButton(connected) {
+  const btn = document.getElementById('odBtn');
+  const lbl = document.getElementById('odBtnLabel');
+  if (connected) {
+    btn.classList.add('connected');
+    lbl.textContent = odAccount ? odAccount.username.split('@')[0] + ' ✓' : 'Connected ✓';
+  } else {
+    btn.classList.remove('connected');
+    lbl.textContent = 'OneDrive Sync';
+  }
+}
+
+async function getODToken() {
+  if (!msalInstance || !odAccount) throw new Error('Not signed in to OneDrive.');
+  const cfg = getODConfig();
+  try {
+    const result = await msalInstance.acquireTokenSilent({
+      scopes: ['https://graph.microsoft.com/Files.ReadWrite'],
+      account: odAccount
+    });
+    return result.accessToken;
+  } catch(e) {
+    const result = await msalInstance.acquireTokenPopup({ scopes: ['https://graph.microsoft.com/Files.ReadWrite'] });
+    return result.accessToken;
+  }
+}
+
+async function odPushData() {
+  odSetStatus('⏳ Uploading data to OneDrive…', 'info');
+  try {
+    const token = await getODToken();
+    const cfg = getODConfig();
+    const payload = JSON.stringify({ new_data: NEW_DATA, saved_at: new Date().toISOString() });
+    const folder = encodeURIComponent(cfg.folder);
+    const url = `https://graph.microsoft.com/v1.0/me/drive/root:/${folder}/branch_dashboard_data.json:/content`;
+
+    const resp = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: payload
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error?.message || 'Upload failed: ' + resp.status);
+    }
+
+    const dates = [...new Set(NEW_DATA.map(r => r.Date))].sort();
+    odSetStatus(`✅ Pushed ${NEW_DATA.length} rows (${dates.map(d=>d.slice(5)).join(', ')}) to OneDrive/${cfg.folder}/`, 'ok');
+    document.getElementById('uploadStatus').textContent = `☁️ Synced to OneDrive — other PCs will auto-load on next refresh`;
+    showConnectedState();
+  } catch(e) {
+    odSetStatus('❌ Push failed: ' + (e.message || e), 'err');
+  }
+}
+
+async function odPullData() {
+  odSetStatus('⏳ Fetching latest data from OneDrive…', 'info');
+  try {
+    const token = await getODToken();
+    const cfg = getODConfig();
+    const folder = encodeURIComponent(cfg.folder);
+    const url = `https://graph.microsoft.com/v1.0/me/drive/root:/${folder}/branch_dashboard_data.json:/content`;
+
+    const resp = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } });
+    if (resp.status === 404) {
+      odSetStatus('ℹ️ No data file found yet. Push data first from the main PC.', 'info');
+      return;
+    }
+    if (!resp.ok) throw new Error('Fetch failed: ' + resp.status);
+
+    const json = await resp.json();
+    const pulled = json.new_data || [];
+    if (pulled.length === 0) {
+      odSetStatus('ℹ️ OneDrive file is empty — nothing to load yet.', 'info');
+      return;
+    }
+
+    // Merge — avoid duplicating dates already in NEW_DATA
+    const existingDates = new Set(NEW_DATA.map(r => r.Date));
+    const toAdd = pulled.filter(r => !existingDates.has(r.Date));
+    NEW_DATA = [...NEW_DATA, ...toAdd];
+
+    const dates = [...new Set(NEW_DATA.map(r => r.Date))].sort();
+    const savedAt = json.saved_at ? new Date(json.saved_at).toLocaleString() : 'unknown';
+    odSetStatus(`✅ Loaded ${pulled.length} rows from OneDrive (saved ${savedAt})`, 'ok');
+    document.getElementById('uploadStatus').textContent =
+      `☁️ Synced from OneDrive — dates: ${dates.map(d=>d.slice(5)).join(', ')}`;
+    showConnectedState();
+    selDate = 'all';
+    refresh();
+    updateSaveIndicator();
+  } catch(e) {
+    odSetStatus('❌ Pull failed: ' + (e.message || e), 'err');
+  }
+}
+
+function odSignOut() {
+  if (msalInstance && odAccount) {
+    msalInstance.logoutPopup({ account: odAccount }).catch(() => {});
+  }
+  odAccount = null;
+  msalInstance = null;
+  document.getElementById('odConnectedInfo').style.display = 'none';
+  document.getElementById('odSignOutBtn').style.display = 'none';
+  updateODButton(false);
+  odSetStatus('Signed out.', 'info');
+}
+
+// ── Dynamically load MSAL and return a promise ──
+let _msalLoaded = false;
+function loadMSAL() {
+  return new Promise((resolve, reject) => {
+    if (_msalLoaded && typeof msal !== 'undefined') { resolve(); return; }
+    // Try multiple CDN sources in order
+    const cdns = [
+      'https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js',
+      'https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js',
+      'https://unpkg.com/@azure/msal-browser@2.38.3/lib/msal-browser.min.js'
+    ];
+    let tried = 0;
+    function tryNext() {
+      if (tried >= cdns.length) {
+        reject(new Error('Could not load Microsoft auth library from any CDN. Check your internet connection.'));
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = cdns[tried++];
+      script.onload = () => {
+        if (typeof msal !== 'undefined') {
+          _msalLoaded = true;
+          resolve();
+        } else {
+          tryNext();
+        }
+      };
+      script.onerror = () => tryNext();
+      document.head.appendChild(script);
+    }
+    tryNext();
+  });
+}
+
+// Auto-init if config saved and MSAL available
+async function tryAutoConnect() {
+  const cfg = getODConfig();
+  if (!cfg || !cfg.clientId) return;
+  try {
+    await loadMSAL();
+    await initMSAL(cfg);
+    const accounts = msalInstance.getAllAccounts();
+    if (accounts.length > 0) {
+      odAccount = accounts[0];
+      updateODButton(true);
+      await odPullData();
+    }
+  } catch(e) {
+    console.warn('OneDrive auto-connect failed silently:', e.message);
+  }
+}
+
+// ══ EXPORT UPDATED HTML ══
+function exportUpdatedHTML() {
+  // Use the original HTML source captured at page-load time (not outerHTML which loses JS)
+  const combined = mergedData();
+  const combinedJSON = JSON.stringify(combined);
+
+  // Start from original source — guaranteed to have correct JS text
+  let updatedHTML = _ORIGINAL_HTML_SOURCE;
+
+  // Replace ALL_DATA seed block with merged data using dotAll regex
+  const allDataRegex = /\/\/ Seed detail rows[^\n]*\nlet ALL_DATA = \[.*?\];/s;
+  const exportDate = new Date().toISOString().slice(0,10);
+  updatedHTML = updatedHTML.replace(
+    allDataRegex,
+    `// Seed detail rows — exported ${exportDate} (all dates baked in)\nlet ALL_DATA = ${combinedJSON};`
+  );
+
+  // Reset NEW_DATA to empty (everything is now in ALL_DATA)
+  updatedHTML = updatedHTML.replace(
+    'let NEW_DATA = [];',
+    'let NEW_DATA = []; // all dates baked into ALL_DATA'
+  );
+
+  // Update the dateRangeLabel in the header
+  const allExportDates = [...new Set(combined.map(r => r.Date))].sort();
+  const minDate = allExportDates[0] || '';
+  const maxDate = allExportDates[allExportDates.length - 1] || '';
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const fmt = d => { if (!d) return ''; const [,m,day] = d.split('-'); return `${months[+m-1]} ${+day}`; };
+  const totalTickets = combined.reduce((s, r) => s + r.Count, 0);
+  updatedHTML = updatedHTML.replace(
+    /(<p id="dateRangeLabel">)[^<]*/,
+    `$1${fmt(minDate)} \u2013 ${fmt(maxDate)}, 2026 &nbsp;|&nbsp; 17 branches &nbsp;|&nbsp; ${totalTickets} tickets (${allExportDates.length} dates)`
+  );
+
+  // Trigger download
+  const blob = new Blob([updatedHTML], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Branch_Dashboard_${exportDate}.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  document.getElementById('uploadStatus').textContent =
+    `📤 Exported Branch_Dashboard_${exportDate}.html — contains all ${allExportDates.length} dates, share with any PC`;
+}
+
+// ══ SAVE / RESTORE ══
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(NEW_DATA));
+    const btn = document.getElementById('saveBtn');
+    btn.textContent = '✅ Saved!';
+    btn.classList.add('saved');
+    setTimeout(() => { btn.textContent = '💾 Save Data'; btn.classList.remove('saved'); }, 2000);
+    updateSaveIndicator();
+  } catch(e) {
+    alert('Save failed: ' + e.message);
+  }
+}
+
+function clearSaved() {
+  if (!confirm('Clear all saved uploaded data? (Seed data from Feb 13–18 is always kept)')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  NEW_DATA = [];
+  updateSaveIndicator();
+  selDate = 'all';
+  refresh();
+  document.getElementById('uploadStatus').textContent = '🗑 Saved data cleared.';
+}
+
+function updateSaveIndicator() {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  const dot = document.getElementById('saveDot');
+  const txt = document.getElementById('saveIndicatorText');
+  const clearBtn = document.getElementById('clearBtn');
+  if (saved.length === 0 && NEW_DATA.length === 0) {
+    dot.className = 'save-dot';
+    txt.textContent = 'No saved data';
+    clearBtn.style.display = 'none';
+  } else {
+    const savedDates = [...new Set(saved.map(r => r.Date))].sort();
+    const unsaved = NEW_DATA.length > 0 && JSON.stringify(NEW_DATA) !== JSON.stringify(saved);
+    dot.className = 'save-dot live';
+    txt.textContent = saved.length > 0
+      ? `Saved: ${savedDates.map(d => d.slice(5)).join(', ')}${unsaved ? ' · ⚠️ unsaved changes' : ' ✓'}`
+      : '⚠️ Unsaved changes';
+    clearBtn.style.display = saved.length > 0 ? 'flex' : 'none';
+  }
+}
+
+// ══ INIT — restore saved data if available ══
+(function restoreOnLoad() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        NEW_DATA = parsed;
+        const dates = [...new Set(parsed.map(r => r.Date))].sort();
+        document.getElementById('uploadStatus').textContent =
+          `✅ Restored ${parsed.length} saved rows for: ${dates.map(d => d.slice(5)).join(', ')}`;
+      }
+    }
+  } catch(e) {
+    console.warn('Could not restore saved data:', e);
+  }
+  updateSaveIndicator();
+  refresh();
+  // Try to silently reconnect OneDrive if previously configured
+  tryAutoConnect();
+})();
+</script>
+
+<!-- ══ ONEDRIVE CONFIG PANEL ══ -->
+<div class="od-panel" id="odPanel">
+  <div class="od-box">
+    <h2>☁️ OneDrive / SharePoint Sync</h2>
+    <p>Connect to your <b>personal OneDrive</b> (Microsoft account). Save data here once — every PC that opens this dashboard auto-loads the latest data from your OneDrive folder.</p>
+
+    <div class="od-field">
+      <label class="od-label">Azure App Client ID <span style="color:#ef4444">*</span></label>
+      <input class="od-input" id="cfgClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+      <div class="od-hint">
+        Get this from <a href="https://portal.azure.com/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank">portal.azure.com → App registrations</a>.
+        Use a <b>personal Microsoft account</b>. Set redirect URI = <b>http://localhost</b> (SPA type). Grant <b>Files.ReadWrite</b> permission.
+        <br><br><a href="#" onclick="document.getElementById('odSetupGuide').style.display=document.getElementById('odSetupGuide').style.display==='none'?'block':'none';return false" style="color:#fbbf24;font-weight:600">▶ Show exact step-by-step guide (10 min setup)</a>
+      </div>
+      <div id="odSetupGuide" style="display:none;background:#071020;border:1px solid #1e3a5f;border-radius:6px;padding:12px;margin-top:8px;font-size:10px;color:#94a3b8;line-height:1.8">
+        <b style="color:#60a5fa">Step-by-step Azure App Registration:</b><br>
+        1. Go to <a href="https://portal.azure.com" target="_blank" style="color:#60a5fa">portal.azure.com</a> — sign in with your <b>personal Microsoft account</b> (outlook.com / hotmail.com / live.com)<br>
+        2. Search <b>"App registrations"</b> → click <b>+ New registration</b><br>
+        3. Fill in:<br>
+        &nbsp;&nbsp;&nbsp;• <b>Name:</b> Branch Dashboard<br>
+        &nbsp;&nbsp;&nbsp;• <b>Supported account types:</b> select <b>"Personal Microsoft accounts only"</b><br>
+        &nbsp;&nbsp;&nbsp;• <b>Redirect URI:</b> choose <b>Single-page application (SPA)</b> → type exactly:<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<code style="color:#fbbf24">http://localhost</code><br>
+        4. Click <b>Register</b><br>
+        5. On the Overview page, copy the <b>Application (client) ID</b> → paste it above<br>
+        6. Click <b>API permissions</b> in the left menu → <b>+ Add a permission</b><br>
+        7. Choose <b>Microsoft Graph</b> → <b>Delegated permissions</b><br>
+        8. Search <b>Files.ReadWrite</b> → tick it → click <b>Add permissions</b><br>
+        9. ✅ No admin consent needed for personal accounts — you're done!<br>
+        10. Paste the Client ID above and click <b>Save Config & Connect</b>
+      </div>
+    </div>
+
+    <div class="od-field" style="display:none">
+      <input class="od-input" id="cfgTenantId" value="consumers" />
+    </div>
+
+    <div class="od-field">
+      <label class="od-label">OneDrive Folder Path</label>
+      <input class="od-input" id="cfgFolder" placeholder="BranchDashboard" value="BranchDashboard" />
+      <div class="od-hint">Folder in your OneDrive root where the data JSON will be saved. Will be created automatically if it doesn't exist.</div>
+    </div>
+
+    <div class="od-actions">
+      <button class="od-save-cfg" onclick="saveODConfig()">💾 Save Config & Connect</button>
+      <button class="od-cancel" onclick="closeODPanel()">Cancel</button>
+      <button class="od-cancel" id="odSignOutBtn" onclick="odSignOut()" style="display:none;color:#f87171;border-color:#7f1d1d">Sign Out</button>
+    </div>
+    <div class="od-status" id="odStatus"></div>
+
+    <div id="odConnectedInfo" style="display:none;margin-top:16px;background:#071020;border:1px solid #1e3a5f22;border-radius:8px;padding:12px">
+      <div style="font-size:11px;color:#64748b;margin-bottom:8px">CONNECTED AS</div>
+      <div id="odUserInfo" style="font-size:13px;color:#e2e8f0;font-weight:600"></div>
+      <div id="odSyncInfo" style="font-size:11px;color:#475569;margin-top:4px"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="od-save-cfg" onclick="odPushData()" style="font-size:11px;padding:6px 14px">⬆ Push Data to OneDrive</button>
+        <button class="od-save-cfg" onclick="odPullData()" style="background:#064e3b;border-color:#10b981;font-size:11px;padding:6px 14px">⬇ Pull Latest from OneDrive</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
